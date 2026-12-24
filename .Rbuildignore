@@ -1,0 +1,1 @@
+^(?!(?:DESCRIPTION|NAMESPACE|README\.md|NEWS\.md|(?:R|tests)(?:/[^./][^/]*\.R)?|man(?:/(?:[^./][^/]*\.Rd|figures(?:/overview\.png)?))?|inst(?:/(?:CITATION|README\.md|TUTORIALS\.md))?)$).+

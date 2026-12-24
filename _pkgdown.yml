@@ -1,0 +1,26 @@
+template:
+  bootstrap: 5
+repo:
+  url:
+    home: https://github.com/krisyuanbian/RLHMMDDM/
+    source: https://github.com/krisyuanbian/RLHMMDDM/blob/main/
+    issue: https://github.com/krisyuanbian/RLHMMDDM/issues/
+    user: https://github.com/
+reference:
+  - title: Data and fitting
+    contents:
+      - RLHMMDDM-package
+      - rl_trials
+      - simulate_rlhmmddm
+      - fit_rlhmmddm
+      - RL_DDM
+  - title: State and behavioral predictions
+    contents:
+      - transition_coef
+      - rlhmm_posterior
+      - predict.rlhmmddm
+      - plot_overview
+  - title: Evaluation and uncertainty
+    contents:
+      - diagnostics
+      - bootstrap_rlhmmddm

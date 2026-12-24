@@ -1,0 +1,17 @@
+library(RLHMMDDM)
+set.seed(1235)
+dat <- simulate_rlhmmddm(n = 100, trials = 100)
+model <- fit_rlhmmddm(dat)
+baseline <- fit_rlddm(dat)
+print(model)
+print(baseline)
+if (baseline$converged && model$converged) print(compare_models(baseline,model))
+print(tail(model$history))
+post <- rlhmm_posterior(dat, coef(model), q0 = model$q0)
+stopifnot(max(abs(post$engaged-model$engaged)) < 1e-10)
+if (interactive()) {
+  plot_engagement(model,participant=1L)
+  plot_values(model,dat,participant=1L)
+  plot_transitions(model,dat)
+  plot_behavior(model,dat,"rt")
+}

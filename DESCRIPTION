@@ -1,0 +1,25 @@
+Package: RLHMMDDM
+Type: Package
+Title: Reinforcement Learning and Drift Diffusion with Hidden Markov Switching
+Version: 0.1.0
+URL: https://github.com/krisyuanbian/RLHMMDDM
+BugReports: https://github.com/krisyuanbian/RLHMMDDM/issues
+Authors@R: c(
+    person("Yuan", "Bian", email = "yuan.bian@alumni.utoronto.ca", role = c("aut", "cre")),
+    person("Xingche", "Guo", role = "aut"),
+    person("Yuanjia", "Wang", role = "aut"))
+Author: Yuan Bian [aut, cre], Xingche Guo [aut], Yuanjia Wang [aut]
+Maintainer: Yuan Bian <yuan.bian@alumni.utoronto.ca>
+Description: Fits reinforcement learning drift-diffusion models for binary choices
+    and response times with or without hidden Markov switching. Implements
+    generalized expectation maximization, state smoothing, simulation,
+    transition regression with fixed or trial-varying covariates and
+    participant bootstrap inference. Allows the initial action value
+    to be fixed or estimated jointly with the model parameters. Extends the model
+    of Bian, Guo and Wang (2025) <doi:10.1214/25-AOAS2112>.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: WienR (>= 0.3-17), stats, graphics, utils
+Suggests: ggplot2 (>= 3.4.0)
+NeedsCompilation: no

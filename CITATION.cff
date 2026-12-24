@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "Please cite the methods article when using RLHMMDDM."
+title: "RLHMMDDM"
+version: "0.1.0"
+repository-code: "https://github.com/krisyuanbian/RLHMMDDM"
+url: "https://github.com/krisyuanbian/RLHMMDDM"
+type: software
+license: GPL-3.0-only
+authors:
+  - family-names: Bian
+    given-names: Yuan
+  - family-names: Guo
+    given-names: Xingche
+  - family-names: Wang
+    given-names: Yuanjia
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Bian
+      given-names: Yuan
+    - family-names: Guo
+      given-names: Xingche
+    - family-names: Wang
+      given-names: Yuanjia
+  title: "Joint modeling for learning decision-making dynamics in behavioral experiments"
+  journal: "The Annals of Applied Statistics"
+  volume: 19
+  issue: 4
+  year: 2025
+  start: 3372
+  end: 3393
+  doi: 10.1214/25-AOAS2112

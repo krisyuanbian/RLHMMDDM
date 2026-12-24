@@ -1,0 +1,15 @@
+bibentry(
+  bibtype = "Article",
+  title = "Joint modeling for learning decision-making dynamics in behavioral experiments",
+  author = c(person("Yuan", "Bian"), person("Xingche", "Guo"), person("Yuanjia", "Wang")),
+  journal = "The Annals of Applied Statistics", year = "2025",
+  volume = "19", number = "4", pages = "3372--3393", doi = "10.1214/25-AOAS2112"
+)
+
+bibentry(
+  bibtype = "Manual",
+  title = "{RLHMMDDM}: Reinforcement Learning and Drift Diffusion with Hidden Markov Switching",
+  author = c(person("Yuan", "Bian"), person("Xingche", "Guo"), person("Yuanjia", "Wang")),
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/krisyuanbian/RLHMMDDM"
+)

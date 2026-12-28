@@ -96,13 +96,14 @@
     }
     v <- p[["c"]] * learn$z
     if (!all(is.finite(v))) return(Inf)
-    l1 <- .wiener(d, a1, v, b, tau, cores)
-    l0 <- if (hmm) .wiener(d, p[["alpha0"]], 0, .5, tau, cores)
+    base <- .wiener0(d, a1, b, tau, cores)
+    l1 <- base + .drift_term(d, a1, v, b, tau)
+    l0 <- if (hmm) .wiener0(d, p[["alpha0"]], .5, tau, cores)
     cost <- -wsum(g1,l1)
     if (hmm) cost <- cost - wsum(g0,l0)
     if (!is.finite(cost)) return(Inf)
     prev <<- x
-    saved <<- list(value = cost, v = v, p = p, l0 = l0, l1 = l1, q = learn)
+    saved <<- list(value = cost, v = v, p = p, l0 = l0, base = base, q = learn)
     cost
   }
   gradient <- function(x) {
@@ -112,13 +113,19 @@
     tau <- p[["tau"]]
     getgrad <- function(a,v,b,lg,weight) {
       f <- exp(lg)
-      if (any(f == 0 | !is.finite(f))) return(NULL)
-      z <- WienR::gradWienerPDF(d$T,d$response,a,v,b,tau,0,0,0,n.threads = cores)$deriv
-      if (!all(c("da","dv","dw","dt0") %in% names(z))) return(NULL)
-      list(a = sum(weight * (z$da/f)), w = sum(weight * (z$dw/f)),
-           t = sum(weight * (z$dt0/f)), v = weight * (z$dv/f))
+      if (any(f < .Machine$double.xmin | !is.finite(f))) return(NULL)
+      # Differentiate the zero-drift density and the additive drift
+      # term separately. Dividing by the full density can underflow.
+      z <- WienR::gradWienerPDF(d$T,d$response,a,0,b,tau,0,0,0,
+                                precision = 1e-30, n.threads = cores)$deriv
+      if (!all(c("da","dw","dt0") %in% names(z))) return(NULL)
+      distance <- d$response - 1 - b
+      list(a = sum(weight * (z$da/f + v*distance)),
+           w = sum(weight * (z$dw/f - v*a)),
+           t = sum(weight * (z$dt0/f + .5*v^2)),
+           v = weight * (a*distance - v*(d$T - tau)))
     }
-    one <- getgrad(p[["alpha1"]],state$v,p[["b"]],state$l1,g1)
+    one <- getgrad(p[["alpha1"]],state$v,p[["b"]],state$base,g1)
     zero <- if (hmm) getgrad(p[["alpha0"]],0,.5,state$l0,g0) else list(t = 0)
     if (is.null(one) || is.null(zero) || any(!is.finite(unlist(c(one,zero))))) {
       # Density underflow: take central differences of the log objective.

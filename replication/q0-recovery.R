@@ -13,7 +13,7 @@ run_one <- function(k) {
   truth <- design$q0[k]
   panel <- simulate_rlhmmddm(n, J, q0 = truth, X = rep(0:1, length.out = n))
   fit <- tryCatch(fit_rlhmmddm(panel, estimate_q0 = TRUE, q0 = 2,
-                               maxit = 300L, n_starts = 3L), error = identity)
+                               n_starts = 3L), error = identity)
   ok <- !inherits(fit, "error") && fit$converged
   status <- if (inherits(fit, "error")) conditionMessage(fit) else fit$status
   values <- if (ok) coef(fit)[c("q0", "c", "beta")] else rep(NA_real_, 3L)

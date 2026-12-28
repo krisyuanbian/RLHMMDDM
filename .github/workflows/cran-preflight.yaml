@@ -1,0 +1,82 @@
+name: RLHMMDDM package checks
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: "RLHMMDDM / ${{ matrix.os }} / R ${{ matrix.r }}"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, r: 'devel'}
+          - {os: windows-latest, r: 'release'}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-tinytex@v2
+        if: runner.os == 'Linux'
+        env:
+          TINYTEX_INSTALLER: TinyTeX
+      - name: Set up PDF and HTML checks
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends tidy qpdf libcurl4-openssl-dev libnode-dev
+          if ! kpsewhich zi4.sty; then
+            tlmgr update --self
+            tlmgr install inconsolata
+          fi
+          kpsewhich zi4.sty
+          Rscript -e 'install.packages("V8", Ncpus = 2L)'
+      - name: Install package dependencies
+        shell: Rscript {0}
+        run: |
+          install.packages(c("WienR", "digest", "ggplot2", "knitr", "rmarkdown"), Ncpus = 2L)
+          stopifnot(packageVersion("WienR") >= "0.3-17", packageVersion("ggplot2") >= "3.4.0")
+      - name: Build and check source package
+        shell: bash
+        run: |
+          set -eu
+          R CMD build .
+          flags="--as-cran --no-manual"
+          if [ "$RUNNER_OS" = "Linux" ]; then flags="--as-cran"; fi
+          R CMD check $flags RLHMMDDM_*.tar.gz || result=$?
+          if [ -n "${result:-}" ]; then
+            tail -n 55 RLHMMDDM.Rcheck/*manual*.log RLHMMDDM.Rcheck/tests/*.fail 2>/dev/null || true
+            if [ "$RUNNER_OS" = "Linux" ]; then R CMD Rd2pdf --no-preview . || true; fi
+          fi
+          if [ -f RLHMMDDM.Rcheck/00check.log ]; then
+            cat RLHMMDDM.Rcheck/00check.log >> "$GITHUB_STEP_SUMMARY"
+            awk '/^\* |^Status:/{show=($0 ~ /Status:|WARNING|NOTE|ERROR/)} show{print "::notice::" $0}' RLHMMDDM.Rcheck/00check.log
+            if grep -Eq 'WARNING|ERROR' RLHMMDDM.Rcheck/00check.log; then result=1; fi
+          fi
+          exit "${result:-0}"
+      - name: Compare serial and parallel bootstrap draws
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/rl-library"
+          R CMD INSTALL -l "$RUNNER_TEMP/rl-library" RLHMMDDM_*.tar.gz
+          R_LIBS="$RUNNER_TEMP/rl-library" Rscript benchmarks/bootstrap-parity.R
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: RLHMMDDM-${{ matrix.os }}-checks
+          path: |
+            RLHMMDDM_*.tar.gz
+            RLHMMDDM.Rcheck/00*.log
+            RLHMMDDM.Rcheck/*manual*.pdf
+            RLHMMDDM.Rcheck/RLHMMDDM/doc/decision-noise.html
+            RLHMMDDM.Rcheck/tests/*.Rout*
+          retention-days: 14

@@ -10,6 +10,42 @@ a <- plot_values(m,d,2L)
 u <- plot_transitions(m,d)
 stopifnot(is.numeric(v),length(v)==18L,identical(dim(z),c(18L,2L)),
           identical(dim(a),c(18L,2L)),identical(dim(u),c(14L,2L)))
+
+# A legend must fit its own layout slot, even if the preceding slot is wider.
+grDevices::pdf(NULL,width=1300/120,height=500/120)
+plot_key <- getFromNamespace(".plot_key","RLHMMDDM")
+labels <- c("Observed","RL","RL-lapse","RL-HMM","RL-DDM")
+for (w in list(c(2.4,1),c(1,2.4))) {
+  layout(matrix(1:2,1),widths=w)
+  old <- par(c("mar","new"))
+  for (i in 1:2) {
+    key <- plot_key(labels)
+    plot(0:1,0:1,type="n")
+    box <- key(col=1:5,lty=1)$rect
+    edges <- grconvertX(c(box$left,box$left+box$w),"user","nfc")
+    stopifnot(par("mfg")[2L] == i, edges[1L] >= 0, edges[2L] <= 1,
+              box$top < par("usr")[3L])
+    par(old)
+  }
+  plot_transitions(m,d)
+  stopifnot(par("mfg")[2L] == 1, identical(par(c("mar","new")),old))
+  plot_transitions(m,d,add=TRUE)
+  stopifnot(par("mfg")[2L] == 1, identical(par(c("mar","new")),old))
+  plot_values(m,d)
+  stopifnot(par("mfg")[2L] == 2, identical(par(c("mar","new")),old))
+}
+
+# par(new = TRUE) overlays exactly one high-level plot. The next plot
+# must advance to the following panel, with the original margins.
+layout(matrix(1:2, 1))
+plot(0:1, 0:1)
+par(new = TRUE)
+plot_transitions(m, d)
+stopifnot(!par("new"), par("mfg")[2L] == 1, identical(par("mar"), old$mar))
+plot(1:3)
+stopifnot(par("mfg")[2L] == 2)
+invisible(grDevices::dev.off())
+
 if(requireNamespace("ggplot2",quietly=TRUE)) {
   p <- plot_overview(m,d,participant=2L)
   pf <- plot_overview(m,d,participant=2L,filtered=TRUE)

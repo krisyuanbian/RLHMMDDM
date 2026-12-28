@@ -3,7 +3,7 @@
 library(RLHMMDDM)
 set.seed(1235)
 trials <- simulate_rlhmmddm(40, 60)
-fit <- fit_rlhmmddm(trials,maxit=200L)
+fit <- fit_rlhmmddm(trials)
 stopifnot(fit$converged)
 p <- plot_overview(fit, trials, participant = 1L) +
   ggplot2::labs(title = "Engagement during a simulated reward task",

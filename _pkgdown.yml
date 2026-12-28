@@ -12,15 +12,21 @@ reference:
       - RLHMMDDM-package
       - rl_trials
       - simulate_rlhmmddm
+      - fit_rl
+      - independent_lapses
       - fit_rlhmmddm
       - RL_DDM
   - title: State and behavioral predictions
     contents:
       - transition_coef
       - rlhmm_posterior
+      - rlhmm_metrics
       - predict.rlhmmddm
       - plot_overview
   - title: Evaluation and uncertainty
     contents:
       - diagnostics
+      - cv_rl
+      - predictive_diagnostics
+      - replicate_rl
       - bootstrap_rlhmmddm

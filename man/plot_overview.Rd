@@ -22,12 +22,13 @@ at fixed parameter estimates. The filtering option affects only panel A.
 A figure computed on the fitting data is an in-sample diagnostic.}
 \value{An editable ggplot2 object. Use \code{print} to display the plot in
 a script, or \code{ggplot2::ggsave} to export it. The plotted records
-remain in the object. Treat plots from participant data accordingly.}
+remain in the object. To share the figure without the underlying trial
+records, export the rendered image.}
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {
   set.seed(1235)
   d <- simulate_rlhmmddm(10, 15)
-  fit <- fit_rlhmmddm(d, maxit = 2L)  # interface example only
+  fit <- fit_rlhmmddm(d)
   print(plot_overview(fit, d, participant = 1))
 }
 }

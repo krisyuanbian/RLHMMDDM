@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Please cite the methods article when using RLHMMDDM."
 title: "RLHMMDDM"
-version: "0.1.0"
+version: "0.2.0"
 repository-code: "https://github.com/krisyuanbian/RLHMMDDM"
 url: "https://github.com/krisyuanbian/RLHMMDDM"
 type: software

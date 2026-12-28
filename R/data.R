@@ -6,21 +6,22 @@
   if (integer) as.integer(x) else unname(x)
 }
 
-.trials <- function(data, hmm = TRUE, fitting = FALSE) {
+.trials <- function(data, hmm = TRUE, fitting = FALSE, rt = TRUE) {
   if (!is.list(data)) stop("data must be a list of trial matrices.")
-  nm <- c("T_mat", "A_mat", "S_mat", "R_mat")
-  if (!all(nm %in% names(data))) stop("Expected T_mat, A_mat, S_mat and R_mat.")
+  nm <- c(if (rt) "T_mat", "A_mat", "S_mat", "R_mat")
+  if (!all(nm %in% names(data))) stop("Expected trial matrices: ", paste(nm, collapse = ", "))
   if (anyDuplicated(names(data))) stop("Repeated entries in trial list.")
   mats <- data[nm]
-  tt <- data[["T_mat"]]
-  n <- nrow(tt)
-  J <- ncol(tt)
+  tt <- if (rt) data[["T_mat"]]
+  dims <- dim(data[["A_mat"]])
+  n <- dims[1L]
+  J <- dims[2L]
   labels <- list(NULL,NULL)
   for (name in nm) {
     x <- mats[[name]]
     if (!is.matrix(x) || !is.numeric(x) || !length(x) ||
-        !identical(dim(x), dim(tt)) || any(!is.finite(x)))
-      stop(name, " must be a complete numeric matrix matching T_mat.")
+        !identical(dim(x), dims) || any(!is.finite(x)))
+      stop(name, " must be a complete numeric matrix matching A_mat.")
     for (d in 1:2) {
       a <- labels[[d]]
       b <- dimnames(x)[[d]]
@@ -29,20 +30,28 @@
         stop("Mismatched trial or participant labels in ", name)
     }
   }
-  if (any(tt <= 0)) stop("Response times must be positive seconds.")
+  if (rt && any(tt <= 0)) stop("Response times must be positive seconds.")
   if (!all(data$A_mat %in% 0:1) || !all(data$S_mat %in% 0:1))
     stop("A_mat and S_mat must use 0 and 1.")
   if (any(data$R_mat < 0 | data$R_mat > 1)) stop("Rewards must lie in [0, 1].")
   if (fitting && J < 2L) stop("Fitting requires at least two trials per subject.")
-  if (fitting && stats::median(tt)>50)
+  if (rt && fitting && stats::median(tt)>50)
     warning("Median RT exceeds 50 seconds. If recorded in milliseconds, divide by 1000.",call.=FALSE)
   z <- .design(if(hmm) data[["X"]] else NULL,n,J,labels[[1L]],labels[[2L]])
+  # A single constant column contributes only an intercept. Normalize it
+  # before checking the initial-state constraint or comparing fold designs.
+  # A varying training predictor may be constant in a test fold, so leave
+  # prediction and fixed-parameter likelihood evaluation untouched.
+  if (fitting && ncol(z$X) == 1L && all(z$X == z$X[1L])) {
+    z$X <- matrix(numeric(), n, 0L)
+    z$varying <- FALSE
+  }
   # Use linear indices into a separate four-cell Q table for each subject.
   base <- matrix(seq_len(n), n, J) + 2 * n * data$S_mat
-  list(n = n, J = J, T = as.vector(tt), A = as.vector(data$A_mat),
+  list(n = n, J = J, T = if (rt) as.vector(tt) else NULL, A = as.vector(data$A_mat),
        response = as.integer(data$A_mat) + 1L, reward = data$R_mat,
        lo = base, hi = base + n, chosen = base + n * data$A_mat,
-       X = z$X, varying = z$varying, minrt = min(tt), labels = labels)
+       X = z$X, varying = z$varying, minrt = if (rt) min(tt) else NA_real_, labels = labels)
 }
 
 .dnames <- c("alpha0", "alpha1", "b", "c", "tau", "beta")
@@ -81,9 +90,9 @@
 }
 
 # Convert a complete rectangular panel to the list used by the paper scripts.
-rl_trials <- function(id, trial, rt, action, stimulus, reward, X = NULL) {
+rl_trials <- function(id, trial, rt = NULL, action, stimulus, reward, X = NULL) {
   m <- length(id)
-  cols <- list(id, trial, rt, action, stimulus, reward)
+  cols <- c(list(id, trial, action, stimulus, reward), if (!is.null(rt)) list(rt))
   if (!m || any(lengths(cols) != m) || anyNA(id) || !is.numeric(trial) ||
       any(!is.finite(trial)) || (!is.null(X) && NROW(X) != m))
     stop("Use equally sized vectors with complete IDs and numeric trial indices.")
@@ -99,7 +108,7 @@ rl_trials <- function(id, trial, rt, action, stimulus, reward, X = NULL) {
     if (!is.numeric(v)) stop("Use numeric columns, not factors.")
     matrix(v[ix], length(ids), length(times), dimnames = list(ids, as.character(times)))
   }
-  out <- list(T_mat = mat(rt), A_mat = mat(action), S_mat = mat(stimulus),
+  out <- list(T_mat = if (!is.null(rt)) mat(rt), A_mat = mat(action), S_mat = mat(stimulus),
               R_mat = mat(reward))
   if (!is.null(X)) {
     design <- .design(X,m,1L)$X
@@ -111,6 +120,7 @@ rl_trials <- function(id, trial, rt, action, stimulus, reward, X = NULL) {
       out$X <- if(is.null(dim(X))) stats::setNames(xx[,1L],ids) else xx
     }
   }
-  .trials(out)
+  if (is.null(rt)) out$T_mat <- NULL
+  .trials(out, rt = !is.null(rt))
   out
 }

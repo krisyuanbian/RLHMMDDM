@@ -1,7 +1,7 @@
 Package: RLHMMDDM
 Type: Package
-Title: Reinforcement Learning and Drift Diffusion with Hidden Markov Switching
-Version: 0.1.0
+Title: Reinforcement Learning and Drift-Diffusion Models with Hidden Markov Switching
+Version: 0.2.0
 URL: https://github.com/krisyuanbian/RLHMMDDM
 BugReports: https://github.com/krisyuanbian/RLHMMDDM/issues
 Authors@R: c(
@@ -10,16 +10,24 @@ Authors@R: c(
     person("Yuanjia", "Wang", role = "aut"))
 Author: Yuan Bian [aut, cre], Xingche Guo [aut], Yuanjia Wang [aut]
 Maintainer: Yuan Bian <yuan.bian@alumni.utoronto.ca>
-Description: Fits reinforcement learning drift-diffusion models for binary choices
-    and response times with or without hidden Markov switching. Implements
-    generalized expectation maximization, state smoothing, simulation,
-    transition regression with fixed or trial-varying covariates and
-    participant bootstrap inference. Allows the initial action value
-    to be fixed or estimated jointly with the model parameters. Extends the model
-    of Bian, Guo and Wang (2025) <doi:10.1214/25-AOAS2112>.
+Description: Fits reinforcement learning models to binary choices and
+    drift-diffusion models to choices and response times jointly. All
+    models use the learning rule of Rescorla and Wagner (1972). The
+    choice-only switching model follows Guo, Zeng and Wang (2025)
+    <doi:10.1093/biostatistics/kxae033>. Compares independent lapses
+    with Markov switching as in Li, Shi, Li and Collins (2024)
+    <doi:10.1016/j.jmp.2024.102842>. Links the drift rate to learned
+    action values as in Pedersen, Frank and Biele (2017)
+    <doi:10.3758/s13423-016-1199-y>. The joint switching model follows
+    Bian, Guo and Wang (2025) <doi:10.1214/25-AOAS2112>. Supports
+    participant and trial predictors of state transitions, estimation of
+    initial action values, state smoothing, simulation and participant
+    bootstrap inference. Provides one-step predictions and cross-validation
+    with all trials from each participant held out together.
 License: GPL-3
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: WienR (>= 0.3-17), stats, graphics, utils
-Suggests: ggplot2 (>= 3.4.0)
+Imports: WienR (>= 0.3-17), digest, stats, graphics, grDevices, utils, parallel
+Suggests: ggplot2 (>= 3.4.0), knitr, rmarkdown
+VignetteBuilder: knitr
 NeedsCompilation: no

@@ -17,7 +17,7 @@
     if (any(seen[idx] & d$reward[, j] > 0)) return(c(p, q0 = q0))
     seen[idx] <- TRUE
   }
-  stop("Cannot estimate q0 separately from c. No positive reward is followed ",
+  stop("Cannot estimate q0 separately from sensitivity. No positive reward is followed ",
        "by the same stimulus for that participant. Use a fixed q0.", call. = FALSE)
 }
 
@@ -31,4 +31,17 @@
     parameters <- parameters[names(parameters) != "q0"]
   }
   list(p = parameters, q0 = .scalar(q0, "q0"))
+}
+
+# Li et al. (2024) use the probability of remaining engaged on trial one.
+# With predictors there is no single transition row at the start of a block.
+.check_initial_state <- function(initial_state, X) {
+  if (initial_state == "stay" && ncol(X) > 0L)
+    stop('initial_state = "stay" requires intercept-only transitions. ',
+         'Use X = NULL or initial_state = "estimate".', call. = FALSE)
+}
+
+.stay_initial <- function(p) {
+  p["pi1"] <- stats::plogis(p[["zeta10"]])
+  p
 }

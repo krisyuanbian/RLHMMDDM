@@ -14,7 +14,7 @@
   if (!is.numeric(X) || !(is.matrix(X) || varying) || nrow(X) != n || any(!is.finite(X)))
     stop("X must have finite numeric values and one row per participant.")
   if (!is.null(ids) && !is.null(rownames(X)) && !identical(ids,rownames(X)))
-    stop("X rows must match participant order in T_mat.")
+    stop("X rows must match participant order in the trial matrices.")
   if (varying) {
     if (J < 2L || dim(X)[2L] != J-1L || !dim(X)[3L])
       stop("Time-varying X requires dimensions n by (trials - 1) by predictors.")

@@ -20,7 +20,7 @@ check_panel <- function(k,scenario) {
   truth <- c(pi1=.8,zeta00=-.5,zeta10=1,slopes,alpha0=1,alpha1=1.5,
              b=.6,c=2,tau=.1,beta=.05)
   d <- simulate_rlhmmddm(n,J,X=X,parameters=truth)
-  m <- tryCatch(fit_rlhmmddm(d,maxit=200L),error=identity)
+  m <- tryCatch(fit_rlhmmddm(d),error=identity)
   ok <- !inherits(m,"error") && m$converged
   status <- if(inherits(m,"error")) conditionMessage(m) else m$status
   brier <- if(ok) mean((m$engaged-d$U_mat)^2) else NA_real_

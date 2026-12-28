@@ -1,1 +1,1 @@
-^(?!(?:DESCRIPTION|NAMESPACE|README\.md|NEWS\.md|(?:R|tests)(?:/[^./][^/]*\.R)?|man(?:/(?:[^./][^/]*\.Rd|figures(?:/overview\.png)?))?|inst(?:/(?:CITATION|README\.md|TUTORIALS\.md))?)$).+
+^(?!(?:DESCRIPTION|NAMESPACE|NEWS\.md|build(?:/vignette\.rds)?|vignettes(?:/decision-noise\.Rmd)?|(?:R|tests)(?:/[^./][^/]*\.R)?|man(?:/(?:[^./][^/]*\.Rd|figures(?:/(?:overview|logo)\.png)?))?|inst(?:/(?:doc(?:/decision-noise\.(?:R|Rmd|html))?|CITATION|README\.md|TUTORIALS\.md))?)$).+

@@ -140,6 +140,7 @@ plot_overview <- function(fit, data, participant = 1L, filtered = FALSE) {
   .check_gg()
   if (!inherits(fit,"rlhmmddm") || is.null(fit$engaged))
     stop("Use a fitted two-state model.")
+  if (!.uses_rt(fit)) stop("The three-panel overview requires response times. Use plot_engagement() or plot_behavior().")
   i <- .scalar(participant,"participant",1,nrow(data$T_mat),integer=TRUE)
   if (!is.logical(filtered) || length(filtered)!=1L || is.na(filtered))
     stop("filtered must be TRUE or FALSE.")
@@ -174,4 +175,36 @@ plot_overview <- function(fit, data, participant = 1L, filtered = FALSE) {
       subtitle=paste(if(filtered) "Filtered" else "Smoothed",
                      "engagement and predictions from earlier trials")) +
     .rl_theme()
+}
+
+.gg_forecasts <- function(x, d, type, y, obs, yl) {
+  .data <- NULL
+  d$model <- factor(d$model, levels=unique(d$model))
+  title <- if(x$held_out) "Held-out participants" else "Fixed-fit predictions"
+  caption <- if(x$history=="choice") "Earlier choices and rewards" else
+    "Earlier choices, rewards and available response times"
+  if (type=="calibration") {
+    panel <- ggplot2::ggplot(d, ggplot2::aes(.data$predicted,.data$observed)) +
+      ggplot2::geom_abline(slope=1,intercept=0,colour=.cool,linetype=2,linewidth=.5) +
+      ggplot2::geom_point(ggplot2::aes(size=.data$n),shape=21,fill=.teal,
+                          colour="white",stroke=.35,alpha=.9) +
+      ggplot2::scale_size_area(max_size=6,guide="none") +
+      ggplot2::scale_x_continuous("Predicted probability of action 1",
+                                  limits=c(0,1),breaks=(0:4)/4) +
+      ggplot2::scale_y_continuous(yl,limits=c(0,1),breaks=(0:4)/4) +
+      ggplot2::coord_equal()
+    caption <- paste(caption, " /  Larger points represent more trials")
+  } else {
+    d$estimate <- d[[y]]
+    d$actual <- d[[obs]]
+    panel <- ggplot2::ggplot(d, ggplot2::aes(x=.data$trial)) +
+      ggplot2::geom_point(ggplot2::aes(y=.data$actual,colour="Observed"),size=1.25) +
+      ggplot2::geom_line(ggplot2::aes(y=.data$estimate,colour="Predicted"),
+                         linewidth=.7) +
+      ggplot2::scale_colour_manual(values=c(Observed=.copper,Predicted=.teal)) +
+      ggplot2::labs(x="Trial",y=yl)
+    if (type!="rt") panel <- panel + .probability(yl)
+  }
+  panel + ggplot2::facet_wrap(~model, ncol=min(3L,nlevels(d$model))) +
+    ggplot2::labs(title=title,subtitle=caption) + .rl_theme()
 }

@@ -7,7 +7,7 @@ order. Use \code{\link{fit_rlhmmddm}} and \code{\link{fit_rlddm}} to obtain
 convergence diagnostics and access analytic derivatives.}
 \usage{
 RL_DDM(T_mat, A_mat, S_mat, R_mat, q0, alpha0, b0, c0,
-       tau0, beta0, tol = 1e-4, cores = 4)
+       tau0, beta0, tol = 1e-4, cores = 1L)
 
 EM_RL_HMM_DDM(T_mat, A_mat, S_mat, R_mat, X, q0, pi10,
               zeta000, zeta010, zeta100, zeta110,

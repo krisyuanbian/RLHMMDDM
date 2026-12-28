@@ -3,7 +3,8 @@ set.seed(303)
 x <- simulate_rlhmmddm(8L, 15L)
 a <- x[c("T_mat","A_mat","S_mat","R_mat")]
 one <- do.call(RL_DDM, c(a, list(q0 = 2, alpha0 = 1.6, b0 = .7, c0 = 1.8,
-                                tau0 = .05, beta0 = .03, cores = 1L)))
+                                tau0 = .05, beta0 = .03)))
+stopifnot(identical(formals(RL_DDM)$cores, 1L))
 stopifnot(identical(names(one),c("alpha","b","c","tau","beta")),
           length(unlist(one)) == 5L, all(is.finite(unlist(one))))
 two <- do.call(EM_RL_HMM_DDM, c(a, list(X = x$X, q0 = 2, pi10 = .75,

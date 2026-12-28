@@ -1,0 +1,582 @@
+---
+title: "Predicting choices from rewards and response times"
+output:
+  rmarkdown::html_vignette:
+    self_contained: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{Predicting choices from rewards and response times}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<style>
+body {max-width: 780px; padding: 10px 24px 48px; margin: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.55; color: #21384d;}
+h1,h2,h3 {color: #112f4d; font-weight: 650; line-height: 1.2;}
+h1.title {font-size: 2.05em; margin-top: 24px;}
+h2 {font-size: 1.39em; margin: 1.65em 0 .55em; border: none;}
+a {color: #076f70;}
+pre {border: 1px solid #e3ebee; background: #f6f9fa; border-radius: 5px; padding: .9em 1.1em; overflow: auto; font-size: .87em;}
+code {color: #144d60;}
+table {display: table; width: 100%; font-size: .93em; border: 0; margin: 1em auto;}
+table th,table td {border: 0; border-bottom: 1px solid #d8e1e6; padding: .4em .5em;}
+table th {color: #163954; background: #eff5f7;}
+table tr:nth-child(even) {background: #f8fafb;}
+img {max-width: 100%;height: auto;}
+p, li {overflow-wrap: anywhere;}
+th,td {font-variant-numeric:tabular-nums;}
+@media(max-width: 590px) {body {font-size: 15px; padding: 4px 14px;} table {display:block; overflow-x:auto;} td,th{font-size:13px;} h1.title {font-size: 1.7em;}}
+</style>
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7.4,
+                      fig.height = 3, dpi = 130, out.width = "100%")
+```
+
+On two trials a participant sees stimulus 0 and chooses action 1. One response
+takes 159 ms and the other takes 335 ms. Did the participant lapse both
+times? What can we learn from the response times?
+
+We'll follow this participant through a simulated task, compare six
+reinforcement learning (RL) models, and see when two of them give the
+same choice probabilities.
+
+## How lapses affect choice
+
+All six models use the Rescorla–Wagner learning rule
+([Rescorla & Wagner, 1972](#references)). For the stimulus just seen,
+the value of the chosen action moves toward the reward received.
+The learning rate determines how far it moves. This update happens
+even during a lapse.
+
+Three models use choices alone. The other three use both choices and
+response times (RTs).
+
+| Lapse mechanism | Choices only | Choices and RTs |
+|:---|:---|:---|
+| No lapse state | RL | RL-DDM |
+| Static noise, independent lapses | RL-lapse | RL-lapse-DDM |
+| Dynamic noise, Markov switching | RL-HMM | RL-HMM-DDM |
+
+Even **without lapses**, a participant can choose the action with the
+lower learned value. For example, a softmax choice rule might give action
+1 a probability of 0.90, leaving a 0.10 chance of choosing action 0.
+
+With **static noise**, a lapse occurs independently on each trial with
+probability ε. During a lapse the participant chooses either action with
+equal probability. If ε is 0.20, the probability of choosing action 1
+in our example falls to 0.80 × 0.90 + 0.20 × 0.50 = 0.82.
+
+With **dynamic noise**, the participant switches between engagement and
+lapses according to a hidden Markov model (HMM). When lapses tend to
+persist, even a short run of unexpected choices can raise the predicted
+chance of a lapse on the next trial.
+
+Our choice-only RL-HMM is a two-action version of the model proposed by
+[Guo, Zeng and Wang (2025)](#references). We compare independent lapses
+with Markov switching following [Li et al. (2024)](#references).
+
+RL-DDM uses a drift-diffusion model (DDM) to predict choices and
+RTs together. Following [Pedersen, Frank and Biele (2017)](#references),
+the drift rate on each trial is proportional to the difference between
+the two action values. When the values are close, the drift rate is near zero.
+
+[Bian, Guo and Wang (2025, Sections 2.3–2.4)](#references) show how
+these choice rules are related. During engagement, if evidence starts
+midway between the two boundaries, the RL-HMM-DDM choice rule reduces
+to the RL-HMM softmax rule with matching reward sensitivity. During a
+lapse, the drift rate is zero and evidence starts midway between the
+response boundaries. Each action then has probability 0.50, mimicking
+random guessing.
+
+## A starting bias toward action 1
+
+The starting fraction `b` measures how far evidence starts from the
+action 0 boundary toward the action 1 boundary. During engagement we
+use **`b = 0.80`** to illustrate a strong bias. If the learned action values are equal, the chance
+of choosing action 1 is then 80%. A lapse still gives each action a
+50% chance. This bias favors the matching action on stimulus 1 and the
+mismatching action on stimulus 0.
+
+The curves show the chance of choosing action 1 **during engagement**.
+The horizontal axis is the learned value of action 1 minus that of
+action 0. At zero, the two actions have equal value. We match the softmax
+reward sensitivity to the product of the boundary separation and
+the drift scaling parameter (1.6 × 1.7 = 2.72).
+
+```{r bias-curves, echo=FALSE, fig.height=3.1, fig.alt="Engaged choice probabilities as a function of the learned value difference. At zero, the biased DDM gives 80 percent and the centered DDM and matched softmax both give 50 percent."}
+draw_bias <- function() {
+  old <- par(mar = c(3.7, 4.9, 2.1, .9), mgp = c(2.15, .55, 0),
+             col.axis = "#405a70", col.lab = "#173753", las = 1,
+             tcl = -.2, xaxs = "i", yaxs = "i", cex = .91)
+  on.exit(par(old))
+  delta <- seq(-1.5, 1.5, length.out = 301)
+  h <- 2 * 1.6 * 1.7 * delta
+  upper <- function(b) {
+    p <- rep(b, length(h))
+    keep <- h != 0
+    p[keep] <- expm1(-b * h[keep]) / expm1(-h[keep])
+    p
+  }
+  stopifnot(max(abs(upper(.5) - plogis(1.6 * 1.7 * delta))) < 1e-12)
+  plot(delta, upper(.80), type = "n", axes = FALSE, ylim = c(0, 1),
+       xlab = "Value of action 1 minus value of action 0", ylab = "")
+  at <- (0:4)/4
+  abline(h = at, col = "#d6e0e6", lwd = .8)
+  abline(v = 0, col = "#9faeb8", lty = 3)
+  axis(1, at = seq(-1.5, 1.5, by = .5), col = NA, col.ticks = "#96a9b6")
+  axis(2, at = at, col = NA, labels = paste0(100 * at, "%"))
+  mtext("P(action 1)", side = 2, line = 3.3, las = 0, cex = .9,
+        col = "#173753")
+  cols <- c("#007777", "#ab5017")
+  lines(delta, upper(.80), col = cols[1], lwd = 2.7)
+  lines(delta, upper(.50), col = cols[2], lwd = 2.4, lty = 2)
+  points(c(0, 0), c(.80, .5), bg = cols, pch = 21, col = "white", cex = 1.3)
+  text(-.01, .83, "80%", pos = 2, col = cols[1], font = 2)
+  text(.01, .47, "50%", pos = 4, col = cols[2], font = 2)
+  legend("topleft", inset = c(0, -.22), horiz = TRUE, bty = "n", xpd = NA,
+         legend = c("DDM, b = 0.80", "DDM, b = 0.50 and matched softmax"),
+         col = cols, lty = 1:2, lwd = 2.5, text.col = "#173753")
+}
+draw_bias()
+```
+
+## Follow one participant through the task
+
+We simulate 80 participants, each completing 80 trials, from RL-HMM-DDM. Stimuli 0 and 1
+are equally likely. A matching action earns a reward with probability
+0.30 for stimulus 0 and 0.75 for stimulus 1. A mismatch earns nothing.
+For each stimulus the matching action starts at `q0 = 2` and the other
+action starts at zero.
+
+Participants start engaged with probability 0.80. The probability of
+staying engaged is about 0.92, and the probability of returning to
+engagement after a lapse is about 0.12. The learning rate is 0.14.
+The boundary separation is 1.6 during engagement and 0.8 during lapses.
+Nondecision time is 100 ms in both states.
+
+```{r simulate}
+library(RLHMMDDM)
+simulate_task <- function(b) {
+  set.seed(20261228)
+  simulate_rl(80, 80, "RL-HMM-DDM", q0 = 2,
+    parameters = c(pi1 = .8, beta = .14, c = 1.7, b = b, tau = .1,
+                   alpha0 = .8, alpha1 = 1.6, zeta00 = -2, zeta10 = 2.5))
+}
+panel <- simulate_task(.80)
+```
+
+For this example we fit the models to participants 17–80 and hold out
+participants 1–16. Rows are participants and columns are trials. We
+reserve the simulated engagement states in `U_mat` for evaluation.
+
+```{r fit}
+rows <- function(i) {
+  inputs <- panel[c("S_mat", "A_mat", "R_mat", "T_mat")]
+  lapply(inputs, function(x) x[i, , drop = FALSE])
+}
+train <- rows(17:80)
+test <- rows(1:16)
+static <- fit_rl(train, lapse = TRUE)
+dynamic <- fit_rlhmm(train)
+joint <- fit_rlhmmddm(train)
+stopifnot(static$converged, dynamic$converged, joint$converged)
+```
+
+### How do two unexpected choices change a forecast?
+
+Participant 14 saw stimulus 0 on trials 21–23 and chose action 1 on
+trials 21 and 22. The forecasts below use only earlier choices,
+stimuli and rewards, together with the current stimulus.
+
+```{r choice-forecasts}
+id <- 14
+trials <- 21:23
+lapse <- 1 - predict(dynamic, test, type = "prior")[id, trials]
+hmm_choice <- predict(dynamic, test, type = "choice")[id, trials]
+iid_choice <- predict(static, test, type = "choice")[id, trials]
+```
+
+```{r trial-table, echo=FALSE}
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+knitr::kable(data.frame(trial = trials, lapse = pct(lapse),
+                        hmm = pct(hmm_choice), iid = pct(iid_choice)),
+             col.names = c("Trial", "Lapse (RL-HMM)", "Action 1 (RL-HMM)",
+                           "Action 1 (RL-lapse)"), align = "rrrr", format = "pipe")
+```
+
+RL-HMM raises its forecast of a lapse after each unexpected choice,
+moving its forecast for action 1 toward 50%. RL-lapse has a constant
+lapse probability. Its forecast stays fixed here because the chosen
+action already had a value of zero and earned no reward either time.
+
+## What do response times reveal about engagement?
+
+On trials 55 and 61, participant 14 saw stimulus 0 and chose action 1.
+The responses took 159 ms and 335 ms. Was the participant engaged
+on either trial?
+
+Following [Bian, Guo and Wang (2025, Section 2.6, Equation 7)](#references),
+we classify a trial as **engaged** if its smoothed probability of
+engagement is **at least 0.50**, and as a **lapse** otherwise.
+Smoothing uses all 80 trials, including later responses. RL-HMM uses
+the choice sequence and RL-HMM-DDM also uses the response times.
+
+```{r classification}
+hmm_smooth <- predict(dynamic, test, type = "engaged")
+ddm_smooth <- predict(joint, test, type = "engaged")
+classify <- function(p) ifelse(p >= 0.50, "Engaged", "Lapse")
+truth <- panel$U_mat[1:16, ]
+```
+
+Each percentage gives the probability of **engagement**, followed by
+the classification. The simulated state lets us check each decision.
+
+```{r classification-table, echo=FALSE}
+k <- c(55, 61)
+decision <- function(p) paste(pct(p), classify(p), sep = " → ")
+stopifnot(all((ddm_smooth >= .50) == rlhmm_metrics(joint, test)$state))
+knitr::kable(data.frame(k, round(1000 * test$T_mat[id, k]),
+                        decision(hmm_smooth[id, k]), decision(ddm_smooth[id, k]),
+                        classify(truth[id, k])),
+             col.names = c("Trial", "RT (ms)", "RL-HMM", "RL-HMM-DDM", "Simulated state"),
+             align = "rrlll", format = "pipe")
+```
+
+Both models identified the lapse on **trial 55**. On **trial 61**,
+RL-HMM classified the response as a lapse. RL-HMM-DDM correctly
+identified engagement.
+
+### How often did each model recover the simulated state?
+
+Across the 16 held-out participants, we compare the classifications
+with the simulated states on all 1,280 trials.
+
+```{r state-accuracy}
+correct <- function(p) sum((p >= 0.50) == truth)
+hits <- c("RL-HMM" = correct(hmm_smooth),
+          "RL-HMM-DDM" = correct(ddm_smooth))
+```
+
+```{r accuracy-table, echo=FALSE}
+knitr::kable(data.frame(model = names(hits), correct = format(hits, big.mark = ","),
+             accuracy = sprintf("%.2f%%", 100 * hits / length(truth))),
+             col.names = c("Model", "Correct classifications", "Engagement accuracy"),
+             align = "lrr", row.names = FALSE, format = "pipe")
+```
+
+RL-HMM-DDM classified **`r unname(diff(hits))` more trials correctly**,
+a gain of **`r sprintf("%.2f", 100 * diff(hits) / length(truth))` percentage
+points**. The two models disagreed on `r sum((hmm_smooth >= .5) != (ddm_smooth >= .5))` trials.
+RL-HMM-DDM was right on `r sum(((ddm_smooth >= .5) == truth) & ((hmm_smooth >= .5) != truth))`
+of them and RL-HMM on `r sum(((ddm_smooth >= .5) != truth) & ((hmm_smooth >= .5) == truth))`. The models can favor the same action
+on a trial and still disagree about whether the participant was engaged.
+
+### How much information is available at each stage?
+
+A **prior** probability uses only earlier responses. A **filtered**
+probability also uses the current response. A **smoothed** probability
+adds the rest of the sequence, as in the classification above.
+
+```{r engagement}
+hmm_prior <- predict(dynamic, test, type = "prior")
+ddm_prior <- predict(joint, test, type = "prior")
+hmm_filtered <- predict(dynamic, test, type = "filtered")
+ddm_filtered <- predict(joint, test, type = "filtered")
+```
+
+Participant 14 returned to engagement on trial 58. The joint model's
+filtered probability was `r pct(ddm_filtered[id, 58])`. With the later
+responses available, its smoothed probability rose to
+`r pct(ddm_smooth[id, 58])`, crossing the classification threshold.
+The smoothed estimate from RL-HMM was `r pct(hmm_smooth[id, 58])`.
+
+```{r state-figure, echo=FALSE, fig.height=4.7, fig.alt="Participant 14. Two panels compare predicted and smoothed engagement with simulated lapses shaded. After a lapse on trials 52 to 57, only the joint model classifies trial 58 as engaged."}
+draw_states <- function() {
+  old <- par(mfrow = c(2, 1), oma = c(2.2, 2, 1.7, .6),
+             mar = c(1.6, 3, 1.7, 0), mgp = c(1.9, .45, 0), las = 1,
+             tcl = -.2, xaxs = "i", yaxs = "i", cex = .85, col.axis = "#405a70")
+  on.exit(par(old))
+  cols <- c("#ab5017", "#007777", "#dce6ef")
+  for (i in 1:2) {
+    x <- 1:80
+    plot(x, x, type = "n", axes = FALSE, xlim = c(.5, 80.5), ylim = c(0,1),
+         xlab = "", ylab = "")
+    idx <- which(truth[id, ] == 0)
+    rect(idx - .5, 0, idx + .5, 1, col = cols[3], border = NA)
+    abline(h = c(0,1), col = "#cad7df", lwd = .8)
+    abline(h = .5, col = "#607889", lty = 3, lwd = 1.35)
+    axis(2, at = c(0, .5, 1), labels = c("0%", "50%", "100%"), col = NA)
+    axis(1, at = c(1, seq(10, 80, 10)), col = NA, col.ticks = "#96a9b6")
+    lines(x, if (i == 1) hmm_prior[id, ] else hmm_smooth[id, ],
+          lty = 2, lwd = 2, col = cols[1])
+    lines(x, if (i == 1) ddm_prior[id, ] else ddm_smooth[id, ],
+          lwd = 2.2, col = cols[2])
+    mtext(c("A   Before each response", "B   After all 80 trials")[i],
+          side = 3, adj = 0, line = .4, font = 2, col = "#173753", cex = .88)
+    if (i == 1) legend("topleft", inset = c(0, -.365), horiz = TRUE,
+      bty = "n", xpd = NA, legend = c("RL-HMM", "RL-HMM-DDM", "Simulated lapse"),
+      col = cols, lty = c(2, 1, NA), pch = c(NA, NA, 15), pt.cex = 1.6,
+      lwd = 2.3, text.col = "#173753")
+  }
+  mtext("Trial", side = 1, outer = TRUE, line = .4, cex = .9, col = "#173753")
+  mtext("Probability of engagement", side = 2, outer = TRUE,
+        line = .6, las = 0, cex = .9, col = "#173753")
+}
+draw_states()
+```
+
+Shading marks simulated lapses. The dotted line in panel B marks
+the 0.50 cutoff. The lapse on trials 52–57 ended before trial 58.
+The smoothed probabilities in panel B show how the two models
+differ in locating this transition. The RT on any one trial is only
+part of the evidence, since both models use the surrounding trials.
+
+We can also evaluate the probabilities themselves. The Brier score
+is the mean squared error against the simulated states. Lower is better.
+
+```{r state-scores}
+brier <- function(p) mean((p - truth)^2)
+round(rbind(
+  RL_HMM = c(prior = brier(hmm_prior), filtered = brier(hmm_filtered),
+             smoothed = brier(hmm_smooth)),
+  RL_HMM_DDM = c(prior = brier(ddm_prior), filtered = brier(ddm_filtered),
+                 smoothed = brier(ddm_smooth))
+), 4)
+```
+
+On this test set the joint model had a lower Brier score at all three
+stages. Only the first column evaluates a prediction made before the
+participant responds. In real data the states are unobserved.
+
+## Compare all six models
+
+We now predict **which action a participant will choose** before
+seeing the response. This differs from classifying engagement after
+the task.
+
+We use five-fold cross-validation. Each fold holds out 16 entire
+participants and fits the models to the other 64. Each forecast uses
+the current stimulus and earlier stimuli, choices and rewards. Setting
+`history = "joint"` also lets RL-HMM-DDM use the participant's earlier
+RTs to update engagement. No model sees the current choice, reward or
+RT before predicting it.
+
+```{r compare, eval=FALSE}
+families <- c("RL", "RL-lapse", "RL-HMM",
+              "RL-DDM", "RL-lapse-DDM", "RL-HMM-DDM")
+full <- cv_rl(panel, families, folds = 5, seed = 1235, history = "joint")
+full$fits
+full$summary
+plot(full, "calibration")
+```
+
+Each row summarizes 6,400 held-out forecasts. We multiply accuracy by
+100 and mean absolute RT error (`rt_mae`) by 1,000. A dash means the
+model predicts choices alone. Lower log loss and Brier scores indicate
+better choice probabilities.
+
+| Model | Log loss | Brier score | Accuracy (%) | Mean absolute RT error (ms) |
+|:---|---:|---:|---:|---:|
+| RL | 0.6092 | 0.2100 | 66.03 | — |
+| RL-lapse | 0.6092 | 0.2101 | 66.03 | — |
+| RL-HMM | 0.5965 | 0.2056 | 66.03 | — |
+| RL-DDM | 0.5923 | 0.2021 | 68.69 | 191 |
+| RL-lapse-DDM | 0.5898 | 0.2013 | 68.67 | 189 |
+| RL-HMM-DDM | 0.5514 | 0.1883 | 68.66 | 182 |
+
+RL-HMM-DDM predicted **168 more choices correctly** than RL-HMM
+out of 6,400. All three DDM models had similar choice accuracy.
+RL-HMM-DDM had the lowest log loss, Brier score and mean absolute
+RT error in this simulation. A forecast of 0.55 and a forecast of 0.90
+both favor action 1. Log loss distinguishes them once we observe
+the choice.
+
+## What do earlier response times add?
+
+Three things differ between RL-HMM and RL-HMM-DDM in the table.
+The joint model can estimate a starting bias, uses RTs to estimate
+its parameters, and uses a new participant's earlier RTs to track
+engagement. To isolate the last contribution, score RL-HMM-DDM again
+on the same folds with `history = "choice"`. This keeps RTs in the
+training data and leaves them out of the participant's history at
+prediction time. The two rows below use the same training participants
+and fitting procedure.
+
+```{r comparison-history, eval=FALSE}
+choice <- cv_rl(panel, "RL-HMM-DDM", folds = full$folds, history = "choice")
+rbind(choices = choice$summary,
+      earlier_RTs = subset(full$summary, model == "RL-HMM-DDM"))
+```
+
+Using earlier RTs reduced mean choice log loss from **0.5687 to 0.5514**
+and mean absolute RT error from **184 to 182 ms**. Both forecasts
+gave the same most likely action on every trial.
+
+Why does the preferred action stay the same? The forecast is a weighted
+average of the engaged choice probability and 0.50, the lapse probability
+of choosing action 1. Earlier RTs change the weight on engagement.
+For a fixed fit and the same choices and rewards, this moves the forecast
+toward or away from 0.50 without changing which side it falls on, except
+for a possible tie.
+
+**Very short RTs.** If a held-out RT is at or below the fitted
+nondecision time, `cv_rl()` flags it in `predictions$below_support`
+and retains it in the RT error calculation. When updating engagement
+for another trial with `history = "joint"`, it warns and uses the choice
+alone for that update.
+
+## When do the choice rules coincide?
+
+Repeat the simulation with evidence starting midway between the
+boundaries in both states. Only the generating value of `b` changes.
+We reuse the stimulus sequences and folds. The two runs generate
+different choices, rewards, RTs and state paths.
+
+As [Bian, Guo and Wang (2025, Section 2.3)](#references) show, with
+a centered start and unit diffusion variance the engaged DDM gives
+action 1 probability `plogis(alpha1 * c * delta)`, where
+`delta` is the value of action 1 minus the value of action 0. The
+RL-HMM softmax rule gives `plogis(rho * delta)`. Here they coincide
+at **`rho = 1.6 * 1.7 = 2.72`**.
+
+With a centered start, setting the drift rate to zero gives
+`plogis(0) = 0.50`. This is the lapse rule in
+[Bian, Guo and Wang (2025, Section 2.4)](#references). If the start
+is off center, zero drift alone gives action 1 probability `b`.
+
+Both models use the same random guessing rule during a lapse.
+With matched learning, initialization and transition parameters,
+they therefore give identical choice forecasts when both use the same
+stimulus, choice and reward history without RTs. This equivalence
+concerns choices alone. RL-HMM-DDM also predicts RTs, and using RTs
+to estimate parameters or update engagement can change its forecasts.
+At `b = 0.80` the equivalence already fails at equal action values,
+where the engaged choice probabilities are 0.80 and 0.50.
+
+```{r centered, eval=FALSE}
+centered <- simulate_task(.50)
+stopifnot(identical(centered$S_mat, panel$S_mat))
+same_history <- cv_rl(centered, c("RL-HMM", "RL-HMM-DDM"),
+                      folds = full$folds, history = "choice")
+with_rts <- cv_rl(centered, "RL-HMM-DDM", folds = full$folds,
+                  history = "joint")
+same_history$summary
+with_rts$summary
+```
+
+The table compares **mean choice log loss**. Both RL-HMM-DDM columns
+use the same model. Only the information used to predict each held-out
+response changes.
+
+| Engaged start | RL-HMM | RL-HMM-DDM without earlier RTs | RL-HMM-DDM with earlier RTs |
+|:---|---:|---:|---:|
+| 0.80 | 0.5965 | 0.5687 | 0.5514 |
+| 0.50 | 0.5547 | 0.5544 | 0.5361 |
+
+In the centered example, the first two scores nearly coincide. Earlier
+RTs still help because they carry information about engagement. All
+six models favor the matching action on every trial in this setting,
+giving 71.81% accuracy.
+
+### How often is each model correct?
+
+We simulated 20 additional datasets at each starting fraction. For
+each dataset we fit the models to participants 17–80 and held out
+participants 1–16. This gives **25,600 test trials per setting**
+(20 × 16 × 80). The example above uses a separate seed.
+
+For **engagement**, we classify the state after the task using the
+0.50 cutoff. For **choice**, we predict the action before the response.
+The table gives the number and percentage correct. The last column
+shows the gain for RL-HMM-DDM over RL-HMM in percentage points.
+
+| Start | Target | RL-HMM | RL-HMM-DDM | Gain (points) |
+|:---|:---|---:|---:|---:|
+| 0.50 | Engagement | 21,035 (82.17%) | 23,693 (92.55%) | +10.38 |
+| 0.50 | Choice | 18,691 (73.01%) | 18,691 (73.01%) | 0.00 |
+| 0.80 | Engagement | 20,116 (78.58%) | 23,337 (91.16%) | +12.58 |
+| 0.80 | Choice | 17,274 (67.48%) | 17,868 (69.80%) | +2.32 |
+
+With a centered start, the models predicted equally many choices
+correctly. The joint model correctly classified **2,658 more engagement
+states**, about 10 more per 100 trials. With a strong bias toward
+action 1, it correctly classified **3,221 more states** and predicted
+**594 more choices** correctly.
+
+### How good are the choice probabilities?
+
+Mean choice log loss was lower for RL-HMM-DDM than for RL-HMM in
+all 20 datasets at each starting fraction. The last two columns use
+the same joint fit. Only the last column uses the held-out participant's
+earlier RTs to update engagement.
+
+| Start | RL-HMM | RL-HMM-DDM without earlier RTs | RL-HMM-DDM with earlier RTs |
+|:---|---:|---:|---:|
+| 0.50 | 0.5459 | 0.5455 | 0.5293 |
+| 0.80 | 0.5853 | 0.5512 | 0.5388 |
+
+Including earlier RTs improved the probabilities without changing
+choice accuracy. The gain of 2.32 points at `b = 0.80` compares
+two different models. The joint model also estimates a starting bias
+and uses RTs to fit its parameters.
+
+### How well can we predict response time?
+
+Before each response, the DDM models predict the participant's mean
+RT given the available history and the current stimulus. We compare
+each forecast with the recorded RT and average the absolute errors
+over the same 20 datasets. Lower values indicate more accurate
+forecasts. RL-HMM alone does not predict RT.
+
+| Model | Earlier RTs used for prediction | Mean absolute error (ms), b = 0.50 | Mean absolute error (ms), b = 0.80 |
+|:---|:---|---:|---:|
+| RL-DDM | No | 229.99 | 199.38 |
+| RL-lapse-DDM | No | 231.59 | 196.15 |
+| RL-HMM-DDM | No | 224.45 | 191.53 |
+| RL-HMM-DDM | Yes | 216.28 | 188.66 |
+
+Using earlier RTs reduced the joint model's mean absolute error by
+**8.17 ms** with a centered start and **2.87 ms** with a strong bias.
+It had the smallest mean absolute error in all 20 datasets at each
+starting fraction. All fits converged. Two RL-lapse-DDM fits at
+`b = 0.80` had lapse estimates near a parameter boundary. We kept both
+in the comparison.
+
+These simulations illustrate two contrasting starting points. We
+generated the data from RL-HMM-DDM. The choice-only RL-HMM in this
+package has no action-specific intercept. The size of the gains may
+differ in other tasks or with a more flexible choice model.
+
+The source scripts `benchmarks/predictive.R` and
+`benchmarks/compare-bias.R` reproduce the five-fold and repeated
+simulation comparisons, respectively.
+
+## What to check in your own data
+
+- **Calibration.** In `plot(full, "calibration")`, look near a predicted
+  probability of 0.8. If the model is well calibrated, participants should
+  choose action 1 on about 80% of those trials.
+- **Differences across participants.** Compare the same participant's
+  scores across models in `full$participant`. A lower average log loss
+  can reflect a large improvement for just a few participants.
+- **Rare lapses.** Inspect `full$fits` for warnings. RL-HMM-DDM allows
+  up to 2,000 EM iterations by default. A state with less than 2% mean occupancy
+  can have poorly estimated parameters even when the likelihood
+  stabilizes. Check the transition estimates before interpreting them.
+- **Incomplete fits.** Only models that complete every fold enter the
+  table. Inspect `full$incomplete` and `full$partial_predictions` if a
+  fit fails. To assess a simpler transition model, remove `X` from a copy
+  of the data and repeat the comparison across all the original folds.
+
+## References
+
+Bian, Y., Guo, X., & Wang, Y. (2025). [Joint modeling for learning decision-making dynamics in behavioral experiments](https://doi.org/10.1214/25-AOAS2112). *The Annals of Applied Statistics, 19*(4), 3372–3393.
+
+Guo, X., Zeng, D., & Wang, Y. (2025). [HMM for discovering decision-making dynamics using reinforcement learning experiments](https://doi.org/10.1093/biostatistics/kxae033). *Biostatistics, 26*(1), kxae033.
+
+Li, J.-J., Shi, C., Li, L., & Collins, A. G. E. (2024). [Dynamic noise estimation: A generalized method for modeling noise fluctuations in decision-making](https://doi.org/10.1016/j.jmp.2024.102842). *Journal of Mathematical Psychology, 119*, 102842.
+
+Pedersen, M. L., Frank, M. J., & Biele, G. (2017). [The drift diffusion model as the choice rule in reinforcement learning](https://doi.org/10.3758/s13423-016-1199-y). *Psychonomic Bulletin & Review, 24*(4), 1234–1251.
+
+Rescorla, R. A., & Wagner, A. R. (1972). A theory of Pavlovian conditioning: Variations in the effectiveness of reinforcement and nonreinforcement. In A. H. Black & W. F. Prokasy (Eds.), *Classical conditioning II: Current theory and research* (pp. 64–99). Appleton-Century-Crofts.

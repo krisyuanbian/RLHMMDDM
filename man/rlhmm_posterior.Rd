@@ -2,8 +2,10 @@
 \alias{rlhmm_posterior}
 \alias{plot_engagement}
 \title{Compute and plot trial-level engagement probabilities}
-\description{Evaluate the likelihood and posterior state probabilities at
-fixed parameters, or plot the probabilities from a fitted two-state model.}
+\description{Use \code{rlhmm_posterior} to evaluate the joint likelihood and
+state probabilities for RL-HMM-DDM at fixed parameters. Use
+\code{plot_engagement} to plot the fitted probabilities from either
+switching model.}
 \usage{
 rlhmm_posterior(data, parameters, q0 = 2, cores = 1L, X = data[["X"]])
 
@@ -20,26 +22,31 @@ plot_engagement(fit, participant = NULL, filtered = FALSE, ...,
   \item{cores}{WienR thread count.}
   \item{X}{Transition predictors in the same column order, coding and units
   as the fitted design. See \code{\link{transition_coef}}.}
-  \item{fit}{A two-state model from \code{\link{fit_rlhmmddm}}.}
+  \item{fit}{A fit from \code{\link{fit_rlhmm}} or \code{\link{fit_rlhmmddm}}.}
   \item{participant}{One-based row number. The default averages probabilities across participants.}
   \item{filtered}{Use probabilities conditional on data through the current
   trial. By default the plotted probabilities condition on the whole sequence.}
   \item{style}{Use base R graphics or return an editable ggplot2 object.}
   \item{...}{Additional base graphics arguments, such as \code{main} or \code{col}.}
 }
-\details{Filtered probabilities include the current choice and response
-time. When parameters are estimated from the full sample, even a filtered
-curve can depend on later trials through those estimates.}
+\details{Filtered probabilities include the current choice and, in a joint
+model, the current response time. If you estimate parameters on the
+full sample, later trials can still influence the filtered probabilities
+through those estimates.}
 \value{The scoring function returns \code{loglik}, \code{subject_loglik},
 two participant by trial probability matrices \code{engaged} (smoothed)
 and \code{filtered}, and a matrix \code{transitions} of expected transition
-counts per participant with columns 00, 01, 10 and 11.
+counts per participant with columns 00, 01, 10 and 11. The
+\code{smoothed_log_odds} matrix gives the log odds of engagement
+conditional on the whole sequence. These values are computed in log
+space before any rounding of the posterior probabilities. A deterministic
+initial state can give infinite log odds on the first trial.
 The plot function invisibly returns the plotted probabilities with base
 graphics, or a plot object with \code{style = "ggplot2"}.}
 \examples{
-set.seed(8)
+set.seed(1235)
 d <- simulate_rlhmmddm(8, 15)
-m <- fit_rlhmmddm(d, maxit = 2L)
+m <- fit_rlhmmddm(d)
 post <- rlhmm_posterior(d, coef(m), q0 = m$q0)
 range(post$engaged)
 plot_engagement(m, participant = 1L)

@@ -8,10 +8,11 @@ describe returning to engagement and staying engaged.}
 transition_coef(fit)
 }
 \arguments{
-  \item{fit}{A two-state fit from \code{\link{fit_rlhmmddm}}.}
+  \item{fit}{A fit from \code{\link{fit_rlhmm}} or \code{\link{fit_rlhmmddm}}.}
 }
 \details{
-Use \code{data$X} or the explicit \code{X} argument in the fitter.
+For \eqn{n} participants who each complete \eqn{J} trials, supply
+predictors in \code{data$X} or pass \code{X} directly to the fitter.
 \itemize{
   \item \code{NULL} fits two intercepts. An absent design has the same
   effect. A single constant predictor is absorbed into the intercepts.
@@ -33,19 +34,23 @@ Both logistic regressions use the same design and separate coefficients.
 The probability \code{pi1} at the first trial is common to all participants.
 The intercepts are \code{zeta00} and \code{zeta10}. For column k, the
 coefficients are \code{paste0("zeta0",k)} and \code{paste0("zeta1",k)}.
-For p active columns the model has 9 + 2p free parameters. Supplied starts
+With p active columns and fixed \code{q0}, RL-HMM-DDM estimates
+9 + 2p parameters and RL-HMM estimates 5 + 2p. Estimating \code{q0}
+adds one parameter. When p is zero, \code{initial_state = "stay"}
+removes one parameter. Supplied starts
 are on the raw scale. For a fixed design with several columns, remove any
 constant or linearly dependent columns. New covariates must follow the same
 column order and units. Large offsets may make raw intercepts hard to interpret.
 }
-\value{A matrix with two rows. Each row gives a log-odds intercept and
+\value{A matrix with rows \code{lapse_to_engaged} and
+\code{engaged_to_engaged}. Each row gives a log-odds intercept and
 one slope per active covariate. Positive slopes increase the conditional
 probability of engagement, holding the other predictors fixed.}
 \examples{
 set.seed(21)
 d <- simulate_rlhmmddm(12, 16)
 x <- cbind(group = rep(0:1, 6), age = 21:32)
-m <- fit_rlhmmddm(d, X = x, maxit = 2)
+m <- fit_rlhmmddm(d, X = x)
 transition_coef(m)
 d$X <- x
 head(predict(m, d, type = "transition"))

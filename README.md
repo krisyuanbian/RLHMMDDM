@@ -73,15 +73,7 @@ To see the choices and RTs alongside the engagement curve, run `plot_overview(fi
 
 ![Participant 1 over 60 simulated trials. Panel A shows smoothed engagement. Panels B and C show predicted and observed choices and response times.](man/figures/overview.png)
 
-On trial 9, the model assigned a 92% probability to action 1 for participant 1, who chose action 0. How did that response change the model's estimate of engagement?
-
-| Information available for trial 9 | Estimated probability of engagement |
-| --- | ---: |
-| Earlier trials only | 84.7% |
-| Through trial 9, including its choice and RT | 1.5% |
-| All 60 trials | 0.3% |
-
-Panel A shows the last of these estimates, the **smoothed** probability. Panels B and C predict the choice and RT using the current stimulus and earlier trials. All three panels use parameters estimated from the same 40 participants.
+Panel A shows the smoothed probability of engagement at each trial using all 60 trials for participant 1. Panels B and C compare the observed choices and RTs with one-step-ahead predictions based on the current stimulus and earlier trials. All three panels use the same model fitted to all 40 participants.
 
 To fit the same data without a lapse state, use `fit_rlddm()`. Both fits use the same choices and RTs, so you can compare their AIC and BIC.
 
@@ -94,23 +86,51 @@ if (baseline$converged && fit$converged) {
 
 ## Predict choices for new participants
 
-Use `cv_rl()` to hold out entire participants. Here we compare three models using only choices, stimuli and rewards.
+How well does each model predict the next choice? We simulate 80 participants completing 80 trials each under RL-HMM-DDM. During engagement, evidence starts closer to the boundary for action 1 (`b = 0.80`). When the two actions have equal value, the probability of choosing action 1 is 80% during engagement and 50% during a lapse.
+
+We use the same five folds for all six models. In each fold, `cv_rl()` fits the models to 64 participants and predicts choices for the other 16, one trial at a time. Each prediction uses the current stimulus and earlier stimuli, choices and rewards. With `history = "joint"`, RL-HMM-DDM also uses the participant’s earlier RTs to update the probability of engagement.
 
 ```r
 library(RLHMMDDM)
-set.seed(82)
-panel <- simulate_rl(40, 50, "RL-HMM")
-comparison <- cv_rl(panel, c("RL", "RL-lapse", "RL-HMM"), folds = 4)
-comparison$fits
-comparison$summary
-plot(comparison, "calibration")
+set.seed(20261228)
+panel <- simulate_rl(80, 80, "RL-HMM-DDM", q0 = 2,
+  parameters = c(pi1 = .8, beta = .14, c = 1.7, b = .80, tau = .1,
+                 alpha0 = .8, alpha1 = 1.6, zeta00 = -2, zeta10 = 2.5))
+models <- c("RL", "RL-lapse", "RL-HMM", "RL-DDM", "RL-lapse-DDM", "RL-HMM-DDM")
+cv <- cv_rl(panel, models, folds = 5, seed = 1235, history = "joint")
+cv$fits
+cv$summary
+plot(cv, "calibration")
 ```
 
-Across 2,000 held-out choices, all three models achieved 73.75% accuracy. RL-HMM had a slightly lower mean log loss (0.5690) than RL and RL-lapse (both 0.5753). Log loss captures differences in the probabilities assigned to the observed actions, even when accuracy is identical.
+Each row summarizes 6,400 held-out choices. Accuracy is the percentage of choices predicted correctly. Log loss penalizes confident errors more heavily. Lower log loss indicates better probability forecasts.
 
-Check `comparison$fits` for convergence warnings. Only models that finish every fold receive a pooled score. Lower log loss and Brier scores indicate better probability forecasts. The calibration plot shows how often participants chose action 1 at each predicted probability level.
+| Model | Accuracy | Log loss |
+| --- | ---: | ---: |
+| RL | 66.03% | 0.6092 |
+| RL-lapse | 66.03% | 0.6092 |
+| RL-HMM | 66.03% | 0.5965 |
+| RL-DDM | 68.69% | 0.5923 |
+| RL-lapse-DDM | 68.67% | 0.5898 |
+| **RL-HMM-DDM** | **68.66%** | **0.5514** |
 
-The drift-diffusion models use RTs to estimate their parameters. By default, all six models predict from the same history of choices and rewards. To see what earlier RTs add, run `cv_rl()` with `"RL-HMM-DDM"` on a panel with RTs. Repeat the call with `history = "joint"` and the same folds. The vignette [*Predicting choices from rewards and response times*](vignettes/decision-noise.Rmd) compares a starting bias toward action 1 with a centered start. It shows when the RL-HMM and RL-HMM-DDM choice rules coincide and how earlier RTs help track engagement. If you installed the rendered vignette, open it in R.
+RL-HMM-DDM predicted **168 more choices correctly** than RL-HMM. The three drift-diffusion models had nearly identical accuracy. RL-HMM-DDM had the lowest log loss. The calibration plot compares predicted probabilities of action 1 with how often participants chose it.
+
+Check `cv$fits` for convergence warnings. Only models that finish every fold receive a pooled score.
+
+## Predict response times for new participants
+
+The three drift-diffusion models also predict how long a participant will take to respond. Each predicts the mean RT before observing the current choice or RT. We can use the same cross-validation results to compare mean absolute errors in milliseconds.
+
+```r
+with(subset(cv$summary, !is.na(rt_mae)),
+     data.frame(model, MAE_ms = round(1000 * rt_mae)))
+plot(cv, "rt")
+```
+
+In this simulation, mean absolute RT error was **191 ms** for RL-DDM, **189 ms** for RL-lapse-DDM and **182 ms** for RL-HMM-DDM. The plot compares predicted and observed mean RTs across participants at each trial.
+
+The vignette [*Predicting choices from rewards and response times*](vignettes/decision-noise.Rmd) shows what happens when evidence starts midway between the boundaries (`b = 0.50`). It also compares RL-HMM-DDM forecasts with and without earlier RTs from the held-out participant. Both analyses use the training participants’ choices and RTs. If you installed the rendered vignette, open it in R.
 
 ```r
 vignette("decision-noise", package = "RLHMMDDM")
@@ -143,6 +163,8 @@ All participants must have the same set of trial indices. The model treats each 
 - To report a problem, include a short simulated example and `sessionInfo()`. Keep participant records private.
 
 ## References
+
+If you use RLHMMDDM in your research, please cite Bian, Guo and Wang (2025).
 
 Bian, Y., Guo, X., & Wang, Y. (2025). [Joint modeling for learning decision-making dynamics in behavioral experiments](https://doi.org/10.1214/25-AOAS2112). *The Annals of Applied Statistics, 19*(4), 3372–3393.
 

@@ -34,7 +34,11 @@ simulate_rlhmmddm(n = 100L, trials = 100L, parameters = NULL,
   \item{reward}{A function taking the action and stimulus in that order
   and returning one number in [0, 1]. By default an action that differs from
   the stimulus earns zero. A matching action earns one with probability 0.30 for stimulus
-  0 or 0.75 for stimulus 1.}
+  0 or 0.75 for stimulus 1. For a two-armed bandit, use a constant
+  stimulus matrix, set \code{q0 = 0}, and supply a reward function
+  that depends on the chosen arm. For example,
+  \code{function(action, stimulus) rbinom(1, 1, c(0.30, 0.70)[action + 1])}
+  gives the two arms reward probabilities of 0.30 and 0.70.}
 }
 \details{Choice models default to \code{beta = .1}, \code{rho = 2},
 and, where applicable, independent lapse probability 0.1 or switching

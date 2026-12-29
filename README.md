@@ -2,7 +2,9 @@
 
 **Reinforcement learning and drift-diffusion models with hidden Markov switching**
 
-RLHMMDDM fits six reinforcement learning (RL) models to data from two-choice reward tasks. You can estimate the probability of engagement on each trial and predict a participant’s next choice and response time (RT).
+RLHMMDDM fits six reinforcement learning (RL) models to reward tasks with two actions and up to two stimulus categories. You can estimate the probability of engagement on each trial and predict a participant’s next choice and response time (RT).
+
+[Package website](https://yuanbian.netlify.app/rlhmmddm/) · [Interactive demo](https://yuanbian.netlify.app/publication/aoas2025/#interactive-demo) · [Worked examples](https://yuanbian.netlify.app/rlhmmddm/articles/tutorials.html) · [Compare models](https://yuanbian.netlify.app/rlhmmddm/articles/decision-noise.html) · [Function reference](https://yuanbian.netlify.app/rlhmmddm/reference/)
 
 When participants are engaged, learned action values guide their choices. During a lapse, both actions are equally likely. The models differ in how they account for lapses and whether they use RTs.
 
@@ -11,6 +13,8 @@ When participants are engaged, learned action values guide their choices. During
 | No lapses | `fit_rl(d)` | `fit_rlddm(d)` |
 | Independent lapses | `fit_rl(d, lapse = TRUE)` | `fit_rlddm(d, lapse = TRUE)` |
 | Markov switching | `fit_rlhmm(d)` | `fit_rlhmmddm(d)` |
+
+In the probabilistic reward task, the models track two action values for each of two stimuli. In a two-armed bandit with the same two arms on every trial, use a constant stimulus code (all 0 or all 1) and fix `q0 = 0` so both arms start at zero. The worked examples show how to simulate rewards for each arm.
 
 All six models use the Rescorla–Wagner learning rule (Rescorla & Wagner, 1972). After each trial, the value of the chosen action for the current stimulus moves toward the reward received. Learning continues during lapses.
 
@@ -21,8 +25,6 @@ The choice-only models, including the RL-HMM of [Guo, Zeng and Wang (2025)](http
 The three drift-diffusion models (DDMs) describe choices and RTs jointly. Evidence accumulates until it reaches one of two response boundaries. During engagement, the drift rate is proportional to the difference between the two learned action values ([Pedersen, Frank and Biele, 2017](https://doi.org/10.3758/s13423-016-1199-y)).
 
 [Bian, Guo and Wang (2025, Sections 2.3–2.4)](https://doi.org/10.1214/25-AOAS2112) show that a centered starting point in RL-HMM-DDM yields the same choice probabilities during engagement as RL-HMM, given the same action values and reward sensitivity `rho = alpha1 * c`. During a lapse, the drift rate is zero and evidence starts midway between the response boundaries. Each action then has probability 0.50, mimicking random guessing.
-
-[Worked examples](inst/TUTORIALS.md) · [Vignette](vignettes/decision-noise.Rmd) · [Release notes](NEWS.md) · [Replication](DEVELOPMENT.md)
 
 ## Installation
 
@@ -42,7 +44,7 @@ remotes::install_github("krisyuanbian/RLHMMDDM",
 vignette("decision-noise", package = "RLHMMDDM")
 ```
 
-To install a specific [release](https://github.com/krisyuanbian/RLHMMDDM/releases), pass its tag to `install_github()` as the `ref` argument.
+To install a specific [release](https://github.com/krisyuanbian/RLHMMDDM/releases), pass its tag to `install_github()` as the `ref` argument. See the [release notes](NEWS.md) for changes between versions.
 
 ### Install from a source archive
 

@@ -42,8 +42,10 @@ worked comparison of the six models. For more examples, run
 \code{file.show(system.file("TUTORIALS.md", package = "RLHMMDDM"))}.
 You can also find \file{README.md} in that directory.
 }
-\seealso{\url{https://github.com/krisyuanbian/RLHMMDDM},
-\url{https://github.com/krisyuanbian/RLHMMDDM/issues}.}
+\seealso{
+\href{https://yuanbian.netlify.app/rlhmmddm/}{Package website},
+\href{https://github.com/krisyuanbian/RLHMMDDM}{source code} and
+\href{https://github.com/krisyuanbian/RLHMMDDM/issues}{issue tracker}.}
 \references{
 Bian, Y., Guo, X. and Wang, Y. (2025). Joint modeling for learning
 decision-making dynamics in behavioral experiments.

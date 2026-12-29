@@ -2,7 +2,7 @@ Package: RLHMMDDM
 Type: Package
 Title: Reinforcement Learning and Drift-Diffusion Models with Hidden Markov Switching
 Version: 0.2.0
-URL: https://github.com/krisyuanbian/RLHMMDDM
+URL: https://yuanbian.netlify.app/rlhmmddm/, https://github.com/krisyuanbian/RLHMMDDM
 BugReports: https://github.com/krisyuanbian/RLHMMDDM/issues
 Authors@R: c(
     person("Yuan", "Bian", email = "yuan.bian@alumni.utoronto.ca", role = c("aut", "cre")),

@@ -8,7 +8,7 @@ Each numbered section starts with its own simulated data. Run the code blocks in
 
 ### Prepare the trial records
 
-Suppose 40 participants each completed 60 trials. A correct action matches the stimulus label. It earns one point with probability 0.30 for stimulus 0 and 0.75 for stimulus 1. An incorrect action earns nothing.
+Suppose 40 participants each completed 60 trials of a probabilistic reward task with two stimuli and two actions. A correct action matches the stimulus label. It earns one point with probability 0.30 for stimulus 0 and 0.75 for stimulus 1. An incorrect action earns nothing.
 
 The first block creates a table like one you might export from a task. If you already have one row per participant and trial, start with `rl_trials()` below.
 
@@ -50,7 +50,7 @@ plot_transitions(fit, panel)
 
 The first two plots follow participant 1. The engagement curve uses the full sequence, so a later response can change the estimated probability of engagement on an earlier trial. The two action values correspond to the stimulus shown on each trial. A jump can reflect a change of stimulus.
 
-The behavior plots average across participants at each trial. The choice curve averages the probabilities of action 1. To calculate a participant’s probability of a correct response, first check the stimulus. For stimulus 1 use the probability of action 1, and for stimulus 0 subtract it from one. The RT curve averages over both possible responses. The last plot shows how the chance of engagement on the next trial varies by group and current state.
+The behavior plots average across participants at each trial. The choice curve averages the probabilities of action 1. In this task, a response is correct if the action matches the stimulus. For stimulus 1 the probability of a correct response is the probability of action 1. For stimulus 0 subtract that probability from one. The RT curve averages over both possible responses. The last plot shows how the chance of engagement on the next trial varies by group and current state.
 
 For a closer look, compare three estimates of engagement for the first six trials.
 
@@ -101,6 +101,34 @@ print(plot_values(fit, panel, participant = 1, style = "ggplot2"))
 ```
 
 In the final plot, each stimulus has its own panel. Follow one panel to see how feedback changes the value of each action when that stimulus appears again.
+
+### A two-armed bandit
+
+Suppose the same two arms are available on every trial. Each participant learns one value for each arm. In the probabilistic reward task above, participants learn a separate pair of values for each stimulus. RLHMMDDM supports at most two such pairs per participant.
+
+For recorded data, pass the chosen arm (0 or 1) as `action` and its observed payoff (between 0 and 1) as `reward` to `rl_trials()`. Set `stimulus = rep(0, length(action))`. A constant vector of ones works equally well. With a constant code, matching the stimulus simply means choosing that arm, so the match rate does not measure accuracy.
+
+Fix `q0 = 0` when fitting the model so that both arms start at zero. The default `q0 = 2` would give the arm matching the stimulus code a head start. In the drift-diffusion models, the starting fraction `b` can still favor one response even when the two action values are equal.
+
+To simulate a bandit, supply the reward rule for each arm. The default rule rewards only actions that match the stimulus. Here arm 0 pays one point with probability 0.30 and arm 1 with probability 0.70.
+
+```r
+library(RLHMMDDM)
+set.seed(1235)
+arm_reward <- function(action, stimulus) {
+  rbinom(1, 1, c(0.30, 0.70)[action + 1])
+}
+bandit <- simulate_rl(
+  n = 40, trials = 60, model = "RL-HMM-DDM",
+  stimulus = matrix(0, 40, 60), q0 = 0,
+  parameters = c(beta = 0.2, c = 3, b = 0.5),
+  reward = arm_reward
+)
+bandit_fit <- fit_rlhmmddm(bandit, q0 = 0)
+diagnostics(bandit_fit)
+```
+
+The fit uses the observed rewards. The reward probabilities are needed only to simulate new data. For a choice-only switching model, use `fit_rlhmm(bandit, q0 = 0)`.
 
 ## 2. What predicts a return to engagement?
 

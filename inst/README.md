@@ -2,7 +2,9 @@
 
 **Reinforcement learning and drift-diffusion models with hidden Markov switching**
 
-RLHMMDDM fits six reinforcement learning (RL) models to data from two-choice reward tasks. You can estimate the probability of engagement on each trial and predict a participant’s next choice and response time (RT).
+RLHMMDDM fits six reinforcement learning (RL) models to reward tasks with two actions and up to two stimulus categories. You can estimate the probability of engagement on each trial and predict a participant’s next choice and response time (RT).
+
+The [package website](https://yuanbian.netlify.app/rlhmmddm/) includes worked examples, a model comparison and a function reference.
 
 When participants are engaged, learned action values guide their choices. During a lapse, both actions are equally likely. The models differ in how they account for lapses and whether they use RTs.
 
@@ -11,6 +13,8 @@ When participants are engaged, learned action values guide their choices. During
 | No lapses | `fit_rl(d)` | `fit_rlddm(d)` |
 | Independent lapses | `fit_rl(d, lapse = TRUE)` | `fit_rlddm(d, lapse = TRUE)` |
 | Markov switching | `fit_rlhmm(d)` | `fit_rlhmmddm(d)` |
+
+In the probabilistic reward task, the models track two action values for each of two stimuli. In a two-armed bandit with the same two arms on every trial, use a constant stimulus code (all 0 or all 1) and fix `q0 = 0` so both arms start at zero. The worked examples show how to simulate rewards for each arm.
 
 All six models use the Rescorla–Wagner learning rule (Rescorla & Wagner, 1972). After each trial, the value of the chosen action for the current stimulus moves toward the reward received. Learning continues during lapses.
 
